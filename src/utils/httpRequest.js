@@ -1,0 +1,18 @@
+export default async function httpRequest(path, { method = "GET", body } = {}) {
+  const token = localStorage.getItem("token");
+  const res = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: body && JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Object.assign(new Error(json.message || "Có lỗi xảy ra"), {
+      status: res.status,
+    });
+  }
+  return json.data;
+}
