@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import AddMembersModal from "@/features/chat/components/AddMembersModal";
 
 export default function ChatWindow({ chat }) {
   const { active } = chat;
   const [text, setText] = useState("");
   const [showMembers, setShowMembers] = useState(false);
   const bottomRef = useRef(null);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView();
@@ -24,7 +26,20 @@ export default function ChatWindow({ chat }) {
 
   return (
     <div className="flex h-full flex-col">
+      {active.type === "GROUP" && (
+        <button className="btn-ghost" onClick={() => setAdding(true)}>
+          Thêm người
+        </button>
+      )}
       <header className="flex items-center gap-2 border-b border-slate-200 bg-white p-3">
+        {adding && (
+          <AddMembersModal
+            group={active}
+            contacts={chat.contacts}
+            onClose={() => setAdding(false)}
+            onAdd={chat.addMembers}
+          />
+        )}
         <button
           className="btn-ghost md:hidden"
           onClick={() => chat.setActiveId(null)}

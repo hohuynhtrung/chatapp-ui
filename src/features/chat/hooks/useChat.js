@@ -70,7 +70,10 @@ export default function useChat() {
   };
   const openDirect = (userId) =>
     api.createDirect(userId).then(open).catch(showError);
+
   const createGroup = (name, ids) => api.createGroup(name, ids).then(open);
+
+  const addMembers = (id, ids) => api.addMembers(id, ids).then(putOnTop);
 
   const sendMessage = async (content) => {
     try {
@@ -95,6 +98,7 @@ export default function useChat() {
     getTitle,
     openDirect,
     createGroup,
+    addMembers,
     sendMessage,
   };
 }
