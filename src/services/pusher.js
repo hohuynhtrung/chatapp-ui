@@ -1,4 +1,5 @@
 import Pusher from "pusher-js";
+import httpRequest from "@/utils/httpRequest";
 
 export const createPusher = () =>
   new Pusher(import.meta.env.VITE_SOKETI_KEY, {
@@ -8,7 +9,13 @@ export const createPusher = () =>
     forceTLS: false,
     enabledTransports: ["ws", "wss"],
     channelAuthorization: {
-      endpoint: `${import.meta.env.VITE_API_URL}/pusher/auth`,
-      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      customHandler: ({ socketId, channelName }, callback) => {
+        httpRequest("/pusher/auth", {
+          method: "POST",
+          body: { socket_id: socketId, channel_name: channelName },
+        })
+          .then((auth) => callback(null, auth))
+          .catch((err) => callback(err, null));
+      },
     },
   });

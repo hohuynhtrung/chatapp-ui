@@ -1,4 +1,5 @@
 import httpRequest from "@/utils/httpRequest";
+import { clearSession } from "@/utils/tokenManager";
 
 // mode là "login" hoặc "register"
 export const authenticate = async (mode, body) => {
@@ -10,8 +11,11 @@ export const authenticate = async (mode, body) => {
 export const getMe = () => httpRequest("/auth/me");
 
 export const logout = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("user");
+  fetch(`${import.meta.env.VITE_API_URL}/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  }).catch(() => {});
+  clearSession();
 };
 
 const saveUser = (user) => {
