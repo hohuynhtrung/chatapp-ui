@@ -3,6 +3,7 @@ import Avatar from "@/components/Avatar";
 import routes from "@/config/routes";
 import { logout } from "@/services/authService";
 import UserSearch from "@/features/chat/components/UserSearch";
+import UserCode from "@/features/chat/components/UserCode";
 
 const rowClass =
   "flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left hover:bg-canvas";
@@ -29,7 +30,12 @@ export default function Sidebar({ chat, onCreateGroup }) {
             onClick={() => chat.setActiveId(c.id)}
             className={`${rowClass} ${chat.active?.id === c.id ? "bg-brand-soft" : ""}`}
           >
-            <Avatar name={chat.getTitle(c)} />
+            <Avatar
+              name={chat.getTitle(c)}
+              online={
+                c.type === "DIRECT" && chat.online.has(chat.getPeer(c)?.id)
+              }
+            />
             <span className="min-w-0">
               {c.unread > 0 && (
                 <span className="ml-auto rounded-full bg-brand px-2 text-xs font-bold text-white">
@@ -47,10 +53,11 @@ export default function Sidebar({ chat, onCreateGroup }) {
         ))}
       </div>
 
-      <footer className="flex items-center justify-between border-t border-slate-200 pt-3">
-        <span className="truncate font-medium">
-          {chat.me.name} (ID: {chat.me.code})
-        </span>
+      <footer className="flex items-center justify-between gap-2 border-t border-slate-200 pt-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium">{chat.me.name}</p>
+          <UserCode code={chat.me.code} />
+        </div>
         <Link className="btn-ghost" to={routes.login} onClick={logout}>
           Đăng xuất
         </Link>

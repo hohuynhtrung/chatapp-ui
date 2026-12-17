@@ -14,6 +14,8 @@ export default function useChat() {
   const [activeId, setActiveId] = useState(null);
   const [thread, setThread] = useState({ id: null, items: [], hasMore: false });
   const [error, setError] = useState("");
+  const [typing, setTyping] = useState({});
+  const [online, setOnline] = useState(() => new Set());
   const activeRef = useRef(null);
 
   const showError = (err) => setError(err.message);
@@ -23,7 +25,22 @@ export default function useChat() {
     reload();
     const pusher = createPusher();
     const channel = pusher.subscribe(`private-user-${me.id}`);
+    const presence = pusher.subscribe("presence-online");
+    const timers = {};
+
+    const stopTyping = (key) => {
+      clearTimeout(timers[key]);
+      delete timers[key];
+      setTyping((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    };
+
     channel.bind("message:new", async (message) => {
+      stopTyping(`${message.conversationId}:${message.senderId}`);
       setThread((prev) => addMessage(prev, message));
       if (message.conversationId === activeRef.current) {
         await api.markRead(message.conversationId).catch(showError);
@@ -31,7 +48,54 @@ export default function useChat() {
       reload();
     });
     channel.bind("conversation:changed", reload);
-    return () => pusher.disconnect();
+
+    channel.bind(
+      "conversation:read",
+      ({ conversationId, userId, messageId }) => {
+        setList((prev) =>
+          prev.map((c) =>
+            c.id !== conversationId
+              ? c
+              : {
+                  ...c,
+                  members: c.members.map((u) =>
+                    u.id === userId
+                      ? { ...u, lastReadMessageId: messageId }
+                      : u,
+                  ),
+                },
+          ),
+        );
+      },
+    );
+
+    channel.bind("typing", ({ conversationId, userId }) => {
+      const key = `${conversationId}:${userId}`;
+      clearTimeout(timers[key]);
+      setTyping((prev) => ({ ...prev, [key]: true }));
+      timers[key] = setTimeout(() => stopTyping(key), 3000);
+    });
+
+    presence.bind("pusher:subscription_succeeded", (members) => {
+      const ids = new Set();
+      members.each((m) => ids.add(Number(m.id)));
+      setOnline(ids);
+    });
+    presence.bind("pusher:member_added", (m) =>
+      setOnline((prev) => new Set(prev).add(Number(m.id))),
+    );
+    presence.bind("pusher:member_removed", (m) =>
+      setOnline((prev) => {
+        const next = new Set(prev);
+        next.delete(Number(m.id));
+        return next;
+      }),
+    );
+
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+      pusher.disconnect();
+    };
   }, [me.id]);
 
   useEffect(() => {
@@ -103,6 +167,9 @@ export default function useChat() {
       })
       .catch(showError);
 
+  const notifyTyping = () =>
+    activeRef.current && api.sendTyping(activeRef.current).catch(() => {});
+
   const sendMessage = async (content) => {
     try {
       const message = await api.sendMessage(found.id, content);
@@ -121,10 +188,14 @@ export default function useChat() {
     active,
     error,
     contacts,
+    typing,
+    online,
     setActiveId,
     getTitle,
+    getPeer,
     loadMore,
     sendMessage,
+    notifyTyping,
     openDirect,
     createGroup,
     addMembers,

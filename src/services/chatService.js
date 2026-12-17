@@ -38,3 +38,6 @@ export const renameGroup = (id, name) =>
 
 export const removeMember = (id, userId) =>
   httpRequest(`/conversations/${id}/members/${userId}`, { method: "DELETE" });
+
+export const sendTyping = (id) =>
+  httpRequest(`/conversations/${id}/typing`, { method: "POST" });

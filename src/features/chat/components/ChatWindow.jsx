@@ -10,6 +10,22 @@ export default function ChatWindow({ chat }) {
   const loadingRef = useRef(false);
   const firstId = active.messages[0]?.id;
   const lastId = active.messages.at(-1)?.id;
+  const others = active.members.filter((u) => u.id !== chat.me.id);
+  const onlineCount = others.filter((u) => chat.online.has(u.id)).length;
+  const status =
+    active.type === "DIRECT"
+      ? onlineCount
+        ? "Đang hoạt động"
+        : "Ngoại tuyến"
+      : `${onlineCount} thành viên đang hoạt động`;
+  const typers = others.filter((u) => chat.typing[`${active.id}:${u.id}`]);
+  const lastMineId = active.messages.findLast(
+    (m) => m.senderId === chat.me.id,
+  )?.id;
+  const seenCount = others.filter(
+    (u) => u.lastReadMessageId >= lastMineId,
+  ).length;
+  const lastTypingAt = useRef(0);
 
   // giữ nguyên vị trí đang đọc sau khi chèn tin cũ
   useLayoutEffect(() => {
@@ -52,9 +68,10 @@ export default function ChatWindow({ chat }) {
         >
           Quay lại
         </button>
-        <h2 className="min-w-0 flex-1 truncate font-bold">
-          {chat.getTitle(active)}
-        </h2>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-bold">{chat.getTitle(active)}</h2>
+          <p className="text-xs text-slate-500">{status}</p>
+        </div>
         {active.type === "GROUP" && (
           <button
             className="btn-ghost"
@@ -91,7 +108,7 @@ export default function ChatWindow({ chat }) {
                 </span>
               )}
               <p
-                className={`max-w-[75%] rounded-2xl px-4 py-2 break-words ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm bg-white"}`}
+                className={`max-w-[75%] rounded-2xl px-4 py-2 wrap-break-word ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm bg-white"}`}
               >
                 {m.content}
               </p>
@@ -101,10 +118,31 @@ export default function ChatWindow({ chat }) {
                   minute: "2-digit",
                 })}
               </time>
+              {m.id === lastMineId && (
+                <span className="text-xs text-slate-400">
+                  {seenCount === 0
+                    ? "Đã gửi"
+                    : active.type === "DIRECT"
+                      ? "Đã xem"
+                      : `Đã xem bởi ${seenCount} người`}
+                </span>
+              )}
             </div>
           );
         })}
       </div>
+      {typers.length > 0 && (
+        <p className="bg-white px-4 pt-2 text-sm text-slate-500">
+          {typers.map((u) => u.name).join(", ")} đang nhập...
+        </p>
+      )}
+      {(e) => {
+        setText(e.target.value);
+        if (Date.now() - lastTypingAt.current > 2000) {
+          lastTypingAt.current = Date.now();
+          chat.notifyTyping();
+        }
+      }}
       <form onSubmit={handleSubmit} className="flex gap-2 bg-white p-3">
         <input
           className="field"
