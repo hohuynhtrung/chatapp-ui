@@ -19,10 +19,22 @@ export const addMembers = (id, memberIds) =>
     body: { memberIds },
   });
 
-export const getMessages = (id) => httpRequest(`/conversations/${id}/messages`);
+export const getMessages = (id, before) =>
+  httpRequest(
+    `/conversations/${id}/messages${before ? `?before=${before}` : ""}`,
+  );
 
 export const sendMessage = (id, content) =>
   httpRequest(`/conversations/${id}/messages`, {
     method: "POST",
     body: { content },
   });
+
+export const markRead = (id) =>
+  httpRequest(`/conversations/${id}/read`, { method: "POST" });
+
+export const renameGroup = (id, name) =>
+  httpRequest(`/conversations/${id}`, { method: "PATCH", body: { name } });
+
+export const removeMember = (id, userId) =>
+  httpRequest(`/conversations/${id}/members/${userId}`, { method: "DELETE" });

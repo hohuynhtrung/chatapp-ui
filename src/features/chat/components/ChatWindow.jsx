@@ -1,16 +1,35 @@
-import { useEffect, useRef, useState } from "react";
-import AddMembersModal from "@/features/chat/components/AddMembersModal";
+import { useLayoutEffect, useRef, useState } from "react";
+import GroupPanel from "@/features/chat/components/GroupPanel";
 
 export default function ChatWindow({ chat }) {
   const { active } = chat;
   const [text, setText] = useState("");
-  const [showMembers, setShowMembers] = useState(false);
-  const bottomRef = useRef(null);
-  const [adding, setAdding] = useState(false);
+  const [showPanel, setShowPanel] = useState(false);
+  const boxRef = useRef(null);
+  const offsetRef = useRef(null);
+  const loadingRef = useRef(false);
+  const firstId = active.messages[0]?.id;
+  const lastId = active.messages.at(-1)?.id;
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView();
-  }, [active.messages.length]);
+  // giữ nguyên vị trí đang đọc sau khi chèn tin cũ
+  useLayoutEffect(() => {
+    if (offsetRef.current === null) return;
+    boxRef.current.scrollTop = boxRef.current.scrollHeight - offsetRef.current;
+    offsetRef.current = null;
+  }, [firstId]);
+
+  // có tin mới thì cuộn xuống cuối
+  useLayoutEffect(() => {
+    boxRef.current.scrollTop = boxRef.current.scrollHeight;
+  }, [lastId]);
+
+  const loadOlder = async () => {
+    if (!active.hasMore || loadingRef.current) return;
+    loadingRef.current = true;
+    offsetRef.current = boxRef.current.scrollHeight - boxRef.current.scrollTop;
+    await chat.loadMore();
+    loadingRef.current = false;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,20 +45,7 @@ export default function ChatWindow({ chat }) {
 
   return (
     <div className="flex h-full flex-col">
-      {active.type === "GROUP" && (
-        <button className="btn-ghost" onClick={() => setAdding(true)}>
-          Thêm người
-        </button>
-      )}
       <header className="flex items-center gap-2 border-b border-slate-200 bg-white p-3">
-        {adding && (
-          <AddMembersModal
-            group={active}
-            contacts={chat.contacts}
-            onClose={() => setAdding(false)}
-            onAdd={chat.addMembers}
-          />
-        )}
         <button
           className="btn-ghost md:hidden"
           onClick={() => chat.setActiveId(null)}
@@ -52,18 +58,25 @@ export default function ChatWindow({ chat }) {
         {active.type === "GROUP" && (
           <button
             className="btn-ghost"
-            onClick={() => setShowMembers(!showMembers)}
+            onClick={() => setShowPanel(!showPanel)}
           >
             {active.members.length} thành viên
           </button>
         )}
       </header>
-      {showMembers && active.type === "GROUP" && (
-        <p className="border-b border-slate-200 bg-white px-4 py-2 text-sm">
-          {active.members.map((u) => u.name).join(", ")}
-        </p>
+      {showPanel && active.type === "GROUP" && (
+        <GroupPanel group={active} chat={chat} />
       )}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      <div
+        ref={boxRef}
+        onScroll={(e) => e.currentTarget.scrollTop < 40 && loadOlder()}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"
+      >
+        {active.hasMore && (
+          <button className="btn-ghost w-full" onClick={loadOlder}>
+            Xem tin cũ hơn
+          </button>
+        )}
         {active.messages.map((m) => {
           const mine = m.senderId === chat.me.id;
           return (
@@ -73,11 +86,12 @@ export default function ChatWindow({ chat }) {
             >
               {!mine && active.type === "GROUP" && (
                 <span className="text-xs text-slate-500">
-                  {active.members.find((u) => u.id === m.senderId)?.name}
+                  {active.members.find((u) => u.id === m.senderId)?.name ??
+                    "Thành viên cũ"}
                 </span>
               )}
               <p
-                className={`max-w-[75%] rounded-2xl px-4 py-2 wrap-break-word ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm bg-white"}`}
+                className={`max-w-[75%] rounded-2xl px-4 py-2 break-words ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm bg-white"}`}
               >
                 {m.content}
               </p>
@@ -90,7 +104,6 @@ export default function ChatWindow({ chat }) {
             </div>
           );
         })}
-        <div ref={bottomRef} />
       </div>
       <form onSubmit={handleSubmit} className="flex gap-2 bg-white p-3">
         <input

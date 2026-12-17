@@ -31,6 +31,11 @@ export default function Sidebar({ chat, onCreateGroup }) {
           >
             <Avatar name={chat.getTitle(c)} />
             <span className="min-w-0">
+              {c.unread > 0 && (
+                <span className="ml-auto rounded-full bg-brand px-2 text-xs font-bold text-white">
+                  {c.unread > 99 ? "99+" : c.unread}
+                </span>
+              )}
               <span className="block truncate font-medium">
                 {chat.getTitle(c)}
               </span>

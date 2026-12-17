@@ -1,86 +1,114 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as api from "@/services/chatService";
 import { createPusher } from "@/services/pusher";
 
+const addMessage = (thread, message) =>
+  thread.id !== message.conversationId ||
+  thread.items.some((m) => m.id === message.id)
+    ? thread
+    : { ...thread, items: [...thread.items, message] };
+
 export default function useChat() {
   const [me] = useState(() => JSON.parse(localStorage.getItem("user")));
-  const [users, setUsers] = useState([]);
   const [list, setList] = useState([]);
   const [activeId, setActiveId] = useState(null);
-  const [thread, setThread] = useState({ id: null, items: [] });
+  const [thread, setThread] = useState({ id: null, items: [], hasMore: false });
   const [error, setError] = useState("");
+  const activeRef = useRef(null);
 
   const showError = (err) => setError(err.message);
-  const putOnTop = (c) =>
-    setList((prev) => [c, ...prev.filter((x) => x.id !== c.id)]);
+  const reload = () => api.getConversations().then(setList).catch(showError);
 
   useEffect(() => {
-    api.getConversations().then(setList).catch(showError);
-  }, [me.id]);
-
-  useEffect(() => {
+    reload();
     const pusher = createPusher();
     const channel = pusher.subscribe(`private-user-${me.id}`);
-    const reload = () => api.getConversations().then(setList).catch(showError);
-
-    channel.bind("message:new", (message) => {
+    channel.bind("message:new", async (message) => {
       setThread((prev) => addMessage(prev, message));
+      if (message.conversationId === activeRef.current) {
+        await api.markRead(message.conversationId).catch(showError);
+      }
       reload();
     });
-    channel.bind("conversation:new", reload);
-
+    channel.bind("conversation:changed", reload);
     return () => pusher.disconnect();
   }, [me.id]);
 
   useEffect(() => {
+    activeRef.current = activeId;
     if (!activeId) return;
     let ignore = false;
     api
       .getMessages(activeId)
-      .then((items) => !ignore && setThread({ id: activeId, items }))
+      .then(async (data) => {
+        if (ignore) return;
+        setThread({ id: activeId, ...data });
+        await api.markRead(activeId);
+        reload();
+      })
       .catch(showError);
     return () => {
       ignore = true;
     };
   }, [activeId]);
 
-  const addMessage = (thread, message) =>
-    thread.id !== message.conversationId ||
-    thread.items.some((m) => m.id === message.id)
-      ? thread
-      : { ...thread, items: [...thread.items, message] };
-
   const found = list.find((c) => c.id === activeId);
+  const loaded = thread.id === activeId;
   const active = found && {
     ...found,
-    messages: thread.id === activeId ? thread.items : [],
+    messages: loaded ? thread.items : [],
+    hasMore: loaded && thread.hasMore,
   };
 
   const getPeer = (c) => c.members.find((u) => u.id !== me.id);
+  const getTitle = (c) =>
+    c.type === "GROUP" ? c.name : (getPeer(c)?.name ?? "");
   const contacts = list
     .filter((c) => c.type === "DIRECT" && c.lastMessage)
     .map(getPeer);
-  const getTitle = (c) =>
-    c.type === "GROUP" ? c.name : (getPeer(c)?.name ?? "");
+
+  const loadMore = async () => {
+    const { id, items } = thread;
+    try {
+      const data = await api.getMessages(id, items[0].id);
+      setThread((prev) =>
+        prev.id === id && prev.items[0]?.id === items[0].id
+          ? { id, items: [...data.items, ...prev.items], hasMore: data.hasMore }
+          : prev,
+      );
+    } catch (err) {
+      showError(err);
+    }
+  };
 
   const open = (c) => {
-    putOnTop(c);
+    setList((prev) => [c, ...prev.filter((x) => x.id !== c.id)]);
     setActiveId(c.id);
     setError("");
   };
   const openDirect = (userId) =>
     api.createDirect(userId).then(open).catch(showError);
-
   const createGroup = (name, ids) => api.createGroup(name, ids).then(open);
-
-  const addMembers = (id, ids) => api.addMembers(id, ids).then(putOnTop);
+  const addMembers = (id, ids) => api.addMembers(id, ids).then(reload);
+  const renameGroup = (id, name) =>
+    api.renameGroup(id, name).then(reload).catch(showError);
+  const removeMember = (id, userId) =>
+    api.removeMember(id, userId).then(reload).catch(showError);
+  const leaveGroup = (id) =>
+    api
+      .removeMember(id, me.id)
+      .then(() => {
+        setActiveId(null);
+        reload();
+      })
+      .catch(showError);
 
   const sendMessage = async (content) => {
     try {
       const message = await api.sendMessage(found.id, content);
       setThread((prev) => addMessage(prev, message));
-      putOnTop({ ...found, lastMessage: message });
       setError("");
+      reload();
     } catch (err) {
       showError(err);
       throw err;
@@ -89,16 +117,19 @@ export default function useChat() {
 
   return {
     me,
-    contacts,
-    users,
     list,
     active,
     error,
+    contacts,
     setActiveId,
     getTitle,
+    loadMore,
+    sendMessage,
     openDirect,
     createGroup,
     addMembers,
-    sendMessage,
+    renameGroup,
+    removeMember,
+    leaveGroup,
   };
 }
