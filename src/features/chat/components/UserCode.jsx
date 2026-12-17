@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CopyIcon, CheckIcon } from "@/components/Icons";
 
 const copyText = async (text) => {
   try {
@@ -30,22 +31,23 @@ export default function UserCode({ code }) {
     timer.current = setTimeout(() => setStatus("idle"), 2000);
   };
 
-  const label = {
-    idle: "Sao chép",
-    copied: "Đã sao chép",
-    failed: "Không sao chép được",
-  }[status];
+  const label = status === "copied" ? "Đã sao chép" : "Sao chép ID";
 
   return (
-    <div className="flex items-center gap-1 text-sm text-slate-500">
-      <span title="ID của bạn">ID: {code.slice(0, 5)}...</span>
+    <div className="flex items-center gap-1 text-sm whitespace-nowrap text-slate-500">
+      <span>ID: {code.slice(0, 5)}...</span>
       <button
         type="button"
-        className="btn-ghost px-2 py-0 text-sm"
         onClick={handleCopy}
+        title={label}
+        aria-label={label}
+        className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-brand hover:bg-brand-soft"
       >
-        {label}
+        {status === "copied" ? <CheckIcon /> : <CopyIcon />}
       </button>
+      {status === "failed" && (
+        <span className="text-red-600">Không sao chép được</span>
+      )}
     </div>
   );
 }

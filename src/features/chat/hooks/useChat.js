@@ -8,6 +8,27 @@ const addMessage = (thread, message) =>
     ? thread
     : { ...thread, items: [...thread.items, message] };
 
+// cập nhật tin bị sửa hoặc thu hồi, và đoạn trích ở các tin trả lời nó
+const updateMessage = (thread, message) =>
+  thread.id !== message.conversationId
+    ? thread
+    : {
+        ...thread,
+        items: thread.items.map((m) => {
+          if (m.id === message.id) return message;
+          if (m.replyTo?.id !== message.id) return m;
+          return {
+            ...m,
+            replyTo: {
+              ...m.replyTo,
+              content: message.content,
+              fileName: message.fileName,
+              deletedAt: message.deletedAt,
+            },
+          };
+        }),
+      };
+
 export default function useChat() {
   const [me] = useState(() => JSON.parse(localStorage.getItem("user")));
   const [list, setList] = useState([]);
@@ -45,6 +66,10 @@ export default function useChat() {
       if (message.conversationId === activeRef.current) {
         await api.markRead(message.conversationId).catch(showError);
       }
+      reload();
+    });
+    channel.bind("message:updated", (message) => {
+      setThread((prev) => updateMessage(prev, message));
       reload();
     });
     channel.bind("conversation:changed", reload);
@@ -170,9 +195,10 @@ export default function useChat() {
   const notifyTyping = () =>
     activeRef.current && api.sendTyping(activeRef.current).catch(() => {});
 
-  const sendMessage = async (content) => {
+  // payload: { content, file, replyToId }
+  const sendMessage = async (payload) => {
     try {
-      const message = await api.sendMessage(found.id, content);
+      const message = await api.sendMessage(found.id, payload);
       setThread((prev) => addMessage(prev, message));
       setError("");
       reload();
@@ -181,6 +207,27 @@ export default function useChat() {
       throw err;
     }
   };
+
+  const editMessage = async (messageId, content) => {
+    try {
+      const message = await api.editMessage(found.id, messageId, content);
+      setThread((prev) => updateMessage(prev, message));
+      setError("");
+      reload();
+    } catch (err) {
+      showError(err);
+      throw err;
+    }
+  };
+
+  const deleteMessage = (messageId) =>
+    api
+      .deleteMessage(found.id, messageId)
+      .then((message) => {
+        setThread((prev) => updateMessage(prev, message));
+        reload();
+      })
+      .catch(showError);
 
   return {
     me,
@@ -195,6 +242,8 @@ export default function useChat() {
     getPeer,
     loadMore,
     sendMessage,
+    editMessage,
+    deleteMessage,
     notifyTyping,
     openDirect,
     createGroup,

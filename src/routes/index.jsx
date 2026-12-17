@@ -3,6 +3,7 @@ import routes from "@/config/routes";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Login from "@/pages/Login";
 import Chat from "@/pages/Chat";
+import Profile from "@/pages/Profile";
 
 export default function AppRoutes() {
   return (
@@ -13,6 +14,14 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute>
             <Chat />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path={routes.profile}
+        element={
+          <ProtectedRoute>
+            <Profile />
           </ProtectedRoute>
         }
       />

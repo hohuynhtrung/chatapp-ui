@@ -1,15 +1,43 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import GroupPanel from "@/features/chat/components/GroupPanel";
+import MessageBubble from "@/features/chat/components/MessageBubble";
+import { formatSize, previewOf } from "@/utils/format";
+import { PaperclipIcon } from "@/components/Icons";
+
+const MAX_FILE = 10 * 1024 * 1024;
+
+function Bar({ text, onCancel }) {
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-canvas px-3 py-2 text-sm">
+      <span className="min-w-0 truncate">{text}</span>
+      <button
+        type="button"
+        className="btn-ghost px-2 py-0 text-sm"
+        onClick={onCancel}
+      >
+        Hủy
+      </button>
+    </div>
+  );
+}
 
 export default function ChatWindow({ chat }) {
   const { active } = chat;
   const [text, setText] = useState("");
+  const [file, setFile] = useState(null);
+  const [replying, setReplying] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [sending, setSending] = useState(false);
   const [showPanel, setShowPanel] = useState(false);
   const boxRef = useRef(null);
+  const fileRef = useRef(null);
   const offsetRef = useRef(null);
   const loadingRef = useRef(false);
+  const lastTypingAt = useRef(0);
   const firstId = active.messages[0]?.id;
   const lastId = active.messages.at(-1)?.id;
+
   const others = active.members.filter((u) => u.id !== chat.me.id);
   const onlineCount = others.filter((u) => chat.online.has(u.id)).length;
   const status =
@@ -25,7 +53,17 @@ export default function ChatWindow({ chat }) {
   const seenCount = others.filter(
     (u) => u.lastReadMessageId >= lastMineId,
   ).length;
-  const lastTypingAt = useRef(0);
+  const seenLabel =
+    seenCount === 0
+      ? "Đã gửi"
+      : active.type === "DIRECT"
+        ? "Đã xem"
+        : `Đã xem bởi ${seenCount} người`;
+
+  const nameOf = (userId) =>
+    userId === chat.me.id
+      ? "Bạn"
+      : (active.members.find((u) => u.id === userId)?.name ?? "Thành viên cũ");
 
   // giữ nguyên vị trí đang đọc sau khi chèn tin cũ
   useLayoutEffect(() => {
@@ -39,6 +77,13 @@ export default function ChatWindow({ chat }) {
     boxRef.current.scrollTop = boxRef.current.scrollHeight;
   }, [lastId]);
 
+  // ảnh tải xong làm danh sách dài ra, nếu đang ở gần cuối thì cuộn theo
+  const keepBottom = () => {
+    const el = boxRef.current;
+    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 400)
+      el.scrollTop = el.scrollHeight;
+  };
+
   const loadOlder = async () => {
     if (!active.hasMore || loadingRef.current) return;
     loadingRef.current = true;
@@ -47,15 +92,51 @@ export default function ChatWindow({ chat }) {
     loadingRef.current = false;
   };
 
+  const startReply = (m) => {
+    if (editing) setText("");
+    setEditing(null);
+    setReplying(m);
+  };
+  const startEdit = (m) => {
+    setReplying(null);
+    setFile(null);
+    setEditing(m);
+    setText(m.content);
+  };
+  const cancelEdit = () => {
+    setEditing(null);
+    setText("");
+  };
+
+  const pickFile = (e) => {
+    const picked = e.target.files[0];
+    e.target.value = "";
+    if (!picked) return;
+    if (picked.size > MAX_FILE) return setNotice("File tối đa 10MB");
+    setNotice("");
+    setFile(picked);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const content = text.trim();
-    if (!content) return;
-    setText("");
+    if (sending || (!content && !(file && !editing))) return;
+    setSending(true);
     try {
-      await chat.sendMessage(content);
+      if (editing) {
+        await chat.editMessage(editing.id, content);
+        setEditing(null);
+      } else {
+        await chat.sendMessage({ content, file, replyToId: replying?.id });
+        setFile(null);
+        setReplying(null);
+      }
+      setText("");
+      setNotice("");
     } catch {
-      setText(content);
+      // lỗi đã được hiện ở thông báo chung
+    } finally {
+      setSending(false);
     }
   };
 
@@ -97,37 +178,19 @@ export default function ChatWindow({ chat }) {
         {active.messages.map((m) => {
           const mine = m.senderId === chat.me.id;
           return (
-            <div
+            <MessageBubble
               key={m.id}
-              className={`flex flex-col ${mine ? "items-end" : "items-start"}`}
-            >
-              {!mine && active.type === "GROUP" && (
-                <span className="text-xs text-slate-500">
-                  {active.members.find((u) => u.id === m.senderId)?.name ??
-                    "Thành viên cũ"}
-                </span>
-              )}
-              <p
-                className={`max-w-[75%] rounded-2xl px-4 py-2 wrap-break-word ${mine ? "rounded-br-sm bg-brand text-white" : "rounded-bl-sm bg-white"}`}
-              >
-                {m.content}
-              </p>
-              <time className="text-xs text-slate-400">
-                {new Date(m.createdAt).toLocaleTimeString("vi-VN", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </time>
-              {m.id === lastMineId && (
-                <span className="text-xs text-slate-400">
-                  {seenCount === 0
-                    ? "Đã gửi"
-                    : active.type === "DIRECT"
-                      ? "Đã xem"
-                      : `Đã xem bởi ${seenCount} người`}
-                </span>
-              )}
-            </div>
+              message={m}
+              mine={mine}
+              showSender={!mine && active.type === "GROUP"}
+              senderName={nameOf(m.senderId)}
+              replyName={m.replyTo ? nameOf(m.replyTo.senderId) : ""}
+              seenLabel={m.id === lastMineId ? seenLabel : ""}
+              onReply={startReply}
+              onEdit={startEdit}
+              onDelete={chat.deleteMessage}
+              onMediaLoad={keepBottom}
+            />
           );
         })}
       </div>
@@ -136,23 +199,49 @@ export default function ChatWindow({ chat }) {
           {typers.map((u) => u.name).join(", ")} đang nhập...
         </p>
       )}
-      {(e) => {
-        setText(e.target.value);
-        if (Date.now() - lastTypingAt.current > 2000) {
-          lastTypingAt.current = Date.now();
-          chat.notifyTyping();
-        }
-      }}
-      <form onSubmit={handleSubmit} className="flex gap-2 bg-white p-3">
-        <input
-          className="field"
-          placeholder="Nhập tin nhắn"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button className="btn" disabled={!text.trim()}>
-          Gửi
-        </button>
+      <form onSubmit={handleSubmit} className="bg-white p-3">
+        {editing && <Bar text="Đang sửa tin nhắn" onCancel={cancelEdit} />}
+        {replying && (
+          <Bar
+            text={`Trả lời ${nameOf(replying.senderId)}: ${previewOf(replying)}`}
+            onCancel={() => setReplying(null)}
+          />
+        )}
+        {file && (
+          <Bar
+            text={`Tệp: ${file.name} (${formatSize(file.size)})`}
+            onCancel={() => setFile(null)}
+          />
+        )}
+        {notice && <p className="mb-2 text-sm text-red-600">{notice}</p>}
+        <div className="flex gap-2">
+          <input ref={fileRef} type="file" hidden onChange={pickFile} />
+          <button
+            type="button"
+            title="Đính kèm tệp"
+            aria-label="Đính kèm tệp"
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg text-brand hover:bg-brand-soft disabled:opacity-40"
+            disabled={Boolean(editing)}
+            onClick={() => fileRef.current.click()}
+          >
+            <PaperclipIcon />
+          </button>
+          <input
+            className="field"
+            placeholder="Nhập tin nhắn"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (Date.now() - lastTypingAt.current > 2000) {
+                lastTypingAt.current = Date.now();
+                chat.notifyTyping();
+              }
+            }}
+          />
+          <button className="btn" disabled={sending || (!text.trim() && !file)}>
+            {editing ? "Lưu" : "Gửi"}
+          </button>
+        </div>
       </form>
     </div>
   );

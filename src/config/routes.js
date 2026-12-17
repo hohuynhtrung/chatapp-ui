@@ -1,1 +1,1 @@
-export default { login: "/login", chat: "/" };
+export default { login: "/login", chat: "/", profile: "/profile" };

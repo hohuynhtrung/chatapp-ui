@@ -24,10 +24,23 @@ export const getMessages = (id, before) =>
     `/conversations/${id}/messages${before ? `?before=${before}` : ""}`,
   );
 
-export const sendMessage = (id, content) =>
-  httpRequest(`/conversations/${id}/messages`, {
-    method: "POST",
+export const sendMessage = (id, { content, file, replyToId }) => {
+  const body = new FormData();
+  body.append("content", content);
+  if (replyToId) body.append("replyToId", replyToId);
+  if (file) body.append("file", file);
+  return httpRequest(`/conversations/${id}/messages`, { method: "POST", body });
+};
+
+export const editMessage = (id, messageId, content) =>
+  httpRequest(`/conversations/${id}/messages/${messageId}`, {
+    method: "PATCH",
     body: { content },
+  });
+
+export const deleteMessage = (id, messageId) =>
+  httpRequest(`/conversations/${id}/messages/${messageId}`, {
+    method: "DELETE",
   });
 
 export const markRead = (id) =>
