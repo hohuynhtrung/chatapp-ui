@@ -41,6 +41,7 @@ export default function Chatbot() {
           <MessageList
             messages={bot.messages}
             busy={bot.busy}
+            thinking={bot.thinking}
             onPick={bot.send}
           />
         </div>

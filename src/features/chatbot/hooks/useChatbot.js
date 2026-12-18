@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "@/services/chatbotService";
+import { createPusher } from "@/services/pusher";
 
 export default function useChatbot() {
   const [chats, setChats] = useState([]);
   const [activeId, setActiveId] = useState(null); // null là cuộc trò chuyện mới, chưa lưu
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [thinking, setThinking] = useState([]);
   const [error, setError] = useState("");
   const activeRef = useRef(null);
+  const busyRef = useRef(false);
+  const counter = useRef(0);
 
   const loadChats = () =>
     api
@@ -17,6 +21,20 @@ export default function useChatbot() {
 
   useEffect(() => {
     loadChats();
+
+    const me = JSON.parse(localStorage.getItem("user"));
+    const pusher = createPusher();
+    const channel = pusher.subscribe(`private-user-${me.id}`);
+
+    channel.bind("bot:thinking", ({ chatId, text }) => {
+      if (!busyRef.current || chatId !== activeRef.current) return;
+      setThinking((prev) => [...prev, { id: counter.current++, text }]);
+    });
+    channel.bind("bot:done", ({ chatId }) => {
+      if (chatId === activeRef.current) setThinking([]);
+    });
+
+    return () => pusher.disconnect();
   }, []);
 
   const select = async (id) => {
@@ -36,6 +54,8 @@ export default function useChatbot() {
 
   const send = async (content) => {
     setError("");
+    setThinking([]);
+    busyRef.current = true;
     setBusy(true);
     const temp = { id: `tmp-${Date.now()}`, role: "user", content };
     setMessages((prev) => [...prev, temp]);
@@ -57,10 +77,12 @@ export default function useChatbot() {
       setError(err.message);
       throw err;
     } finally {
+      busyRef.current = false;
       setBusy(false);
+      setThinking([]);
       loadChats();
     }
   };
 
-  return { chats, activeId, messages, busy, error, select, send };
+  return { chats, activeId, messages, busy, thinking, error, select, send };
 }

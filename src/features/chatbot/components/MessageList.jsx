@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import ThinkingPanel from "@/features/chatbot/components/ThinkingPanel";
 
 const suggestions = [
   "Giải thích React hooks cho người mới",
@@ -6,7 +7,7 @@ const suggestions = [
   "Gợi ý lịch học lập trình trong 1 tháng",
 ];
 
-export default function MessageList({ messages, busy, onPick }) {
+export default function MessageList({ messages, busy, thinking, onPick }) {
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -50,7 +51,12 @@ export default function MessageList({ messages, busy, onPick }) {
           </div>
         ),
       )}
-      {busy && <p className="text-sm text-slate-500">Đang trả lời...</p>}
+      {busy && (
+        <div>
+          <p className="mb-1 text-sm font-bold text-brand">Trợ lý AI</p>
+          <ThinkingPanel lines={thinking} />
+        </div>
+      )}
       <div ref={bottomRef} />
     </div>
   );
