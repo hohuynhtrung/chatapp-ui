@@ -18,7 +18,7 @@ export default function Login() {
     setLoading(true);
     try {
       await authenticate(mode, Object.fromEntries(new FormData(e.target)));
-      navigate(routes.chat);
+      navigate(routes.home);
     } catch (err) {
       setError(err.status ? err.message : "Không kết nối được máy chủ");
     } finally {

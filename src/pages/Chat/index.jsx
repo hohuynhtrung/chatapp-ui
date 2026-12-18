@@ -9,7 +9,7 @@ export default function Chat() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <div className="flex h-dvh bg-canvas">
+    <div className="flex h-full bg-canvas">
       <aside
         className={`w-full border-r border-slate-200 bg-white md:block md:w-80 ${chat.active ? "hidden" : ""}`}
       >
