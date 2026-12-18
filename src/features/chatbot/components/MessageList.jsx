@@ -1,17 +1,22 @@
 import { useEffect, useRef } from "react";
 import ThinkingPanel from "@/features/chatbot/components/ThinkingPanel";
+import { assetUrl } from "@/utils/assetUrl";
 
 const suggestions = [
   "Giải thích React hooks cho người mới",
-  "Viết email xin nghỉ phép",
+  "Tin công nghệ mới nhất hôm nay",
+  "Vẽ một chú mèo phi hành gia trên mặt trăng",
   "Gợi ý lịch học lập trình trong 1 tháng",
 ];
 
 export default function MessageList({ messages, busy, thinking, onPick }) {
   const bottomRef = useRef(null);
+  const scrollBottom = () => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    scrollBottom();
   }, [messages.length, busy]);
 
   if (!messages.length) {
@@ -24,7 +29,7 @@ export default function MessageList({ messages, busy, thinking, onPick }) {
           {suggestions.map((s) => (
             <button
               key={s}
-              onClick={() => onPick(s)}
+              onClick={() => onPick(s).catch(() => {})}
               className="cursor-pointer rounded-full border border-slate-300 bg-white px-4 py-2 text-sm hover:border-brand"
             >
               {s}
@@ -48,6 +53,25 @@ export default function MessageList({ messages, busy, thinking, onPick }) {
           <div key={m.id}>
             <p className="mb-1 text-sm font-bold text-brand">Trợ lý AI</p>
             <p className="wrap-break-word whitespace-pre-wrap">{m.content}</p>
+            {m.images?.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {m.images.map((src) => (
+                  <a
+                    key={src}
+                    href={assetUrl(src)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <img
+                      src={assetUrl(src)}
+                      alt="Ảnh do Trợ lý AI tạo"
+                      onLoad={scrollBottom}
+                      className="max-h-96 max-w-full rounded-xl border border-slate-200"
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
         ),
       )}
