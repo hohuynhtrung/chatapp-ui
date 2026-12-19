@@ -9,3 +9,7 @@ export const sendMessage = (id, content) =>
     method: "POST",
     body: { content },
   });
+export const updateChat = (id, data) =>
+  httpRequest(`/chatbot/chats/${id}`, { method: "PATCH", body: data });
+export const deleteChat = (id) =>
+  httpRequest(`/chatbot/chats/${id}`, { method: "DELETE" });

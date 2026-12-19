@@ -84,5 +84,52 @@ export default function useChatbot() {
     }
   };
 
-  return { chats, activeId, messages, busy, thinking, error, select, send };
+  const togglePin = async (chat) => {
+    setError("");
+    try {
+      await api.updateChat(chat.id, { pinned: !chat.pinned });
+      await loadChats();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const rename = async (id, title) => {
+    setError("");
+    try {
+      await api.updateChat(id, { title });
+      await loadChats();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const remove = async (id) => {
+    setError("");
+    try {
+      await api.deleteChat(id);
+      if (activeRef.current === id) {
+        activeRef.current = null;
+        setActiveId(null);
+        setMessages([]);
+      }
+      await loadChats();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return {
+    chats,
+    activeId,
+    messages,
+    busy,
+    thinking,
+    error,
+    select,
+    send,
+    togglePin,
+    rename,
+    remove,
+  };
 }
