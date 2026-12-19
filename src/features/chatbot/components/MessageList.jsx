@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import ThinkingPanel from "@/features/chatbot/components/ThinkingPanel";
 import { assetUrl } from "@/utils/assetUrl";
+import Markdown from "@/features/chatbot/components/Markdown";
 
 const suggestions = [
   "Giải thích React hooks cho người mới",
@@ -52,7 +53,7 @@ export default function MessageList({ messages, busy, thinking, onPick }) {
         ) : (
           <div key={m.id}>
             <p className="mb-1 text-sm font-bold text-brand">Trợ lý AI</p>
-            <p className="wrap-break-word whitespace-pre-wrap">{m.content}</p>
+            <Markdown>{m.content}</Markdown>
             {m.images?.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {m.images.map((src) => (

@@ -1,10 +1,38 @@
 @import "tailwindcss";
+
 @theme {
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --color-brand: #0f5c55;
   --color-brand-soft: #dcefe9;
   --color-canvas: #f3f6f6;
 }
+
+/* Chế độ tối: ghi đè bảng màu, các class sẵn có tự đổi theo */
+.dark {
+  color-scheme: dark;
+  --color-brand: #5fcdbd;
+  --color-brand-soft: #173a36;
+  --color-canvas: #0e1413;
+  --color-white: #182120;
+  --color-slate-50: #1a2322;
+  --color-slate-100: #212c2a;
+  --color-slate-200: #2c3836;
+  --color-slate-300: #3b4846;
+  --color-slate-400: #7d8c89;
+  --color-slate-500: #94a3a0;
+  --color-slate-600: #a9b6b3;
+  --color-slate-700: #c3cdcb;
+  --color-slate-800: #dbe2e0;
+  --color-slate-900: #eef2f1;
+  --color-red-600: #f87171;
+  --color-green-700: #4ade80;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-slate-900);
+}
+
 .field {
   @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-brand;
 }
@@ -13,4 +41,90 @@
 }
 .btn-ghost {
   @apply cursor-pointer rounded-lg px-3 py-2 font-medium text-brand hover:bg-brand-soft;
+}
+
+/* Nội dung Markdown của chatbot */
+.markdown {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.markdown > * + * {
+  margin-top: 1rem;
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 1.5rem;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li + li {
+  margin-top: 0.4rem;
+}
+.markdown li > p {
+  margin: 0;
+}
+.markdown li > ul,
+.markdown li > ol {
+  margin-top: 0.4rem;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: 1.5rem;
+}
+.markdown h1 {
+  font-size: 1.4rem;
+}
+.markdown h2 {
+  font-size: 1.25rem;
+}
+.markdown h3,
+.markdown h4 {
+  font-size: 1.1rem;
+}
+.markdown a {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+.markdown blockquote {
+  border-left: 3px solid var(--color-brand);
+  padding-left: 1rem;
+  color: var(--color-slate-600);
+}
+.markdown hr {
+  border-color: var(--color-slate-300);
+}
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--color-slate-300);
+  padding: 0.45rem 0.75rem;
+  text-align: left;
+}
+.markdown th {
+  background: var(--color-slate-100);
+}
+.markdown :not(pre) > code {
+  background: var(--color-slate-100);
+  border-radius: 0.375rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.9em;
+}
+.markdown pre {
+  line-height: 1.55;
+}
+.markdown pre code.hljs {
+  padding: 0;
+  background: transparent;
 }
