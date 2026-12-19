@@ -52,12 +52,17 @@ export default function useChatbot() {
     }
   };
 
-  const send = async (content) => {
+  const send = async (content, files = []) => {
     setError("");
     setThinking([]);
     busyRef.current = true;
     setBusy(true);
-    const temp = { id: `tmp-${Date.now()}`, role: "user", content };
+    const temp = {
+      id: `tmp-${Date.now()}`,
+      role: "user",
+      content,
+      attachments: files.map((f) => ({ name: f.name, size: f.size })),
+    };
     setMessages((prev) => [...prev, temp]);
     try {
       let id = activeRef.current;
@@ -66,7 +71,12 @@ export default function useChatbot() {
         activeRef.current = id;
         setActiveId(id);
       }
-      const data = await api.sendMessage(id, content);
+      const uploaded = files.length ? await api.uploadFiles(id, files) : [];
+      const data = await api.sendMessage(
+        id,
+        content,
+        uploaded.map((f) => f.id),
+      );
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== temp.id),
         data.userMessage,

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import ThinkingPanel from "@/features/chatbot/components/ThinkingPanel";
-import { assetUrl } from "@/utils/assetUrl";
 import Markdown from "@/features/chatbot/components/Markdown";
+import ChartView from "@/features/chatbot/components/ChartView";
+import { assetUrl } from "@/utils/assetUrl";
+import { formatSize } from "@/utils/format";
 
 const suggestions = [
   "Giải thích React hooks cho người mới",
@@ -37,6 +39,10 @@ export default function MessageList({ messages, busy, thinking, onPick }) {
             </button>
           ))}
         </div>
+        <p className="text-sm text-slate-500">
+          Bạn cũng có thể đính kèm tệp CSV, Excel, PDF hoặc bấm micro để ra lệnh
+          bằng giọng nói.
+        </p>
       </div>
     );
   }
@@ -45,7 +51,19 @@ export default function MessageList({ messages, busy, thinking, onPick }) {
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
       {messages.map((m) =>
         m.role === "user" ? (
-          <div key={m.id} className="flex justify-end">
+          <div key={m.id} className="flex flex-col items-end gap-1">
+            {m.attachments?.length > 0 && (
+              <div className="flex max-w-[85%] flex-wrap justify-end gap-1">
+                {m.attachments.map((a, i) => (
+                  <span
+                    key={a.id ?? i}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                  >
+                    {a.name} ({formatSize(a.size)})
+                  </span>
+                ))}
+              </div>
+            )}
             <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-brand-soft px-4 py-2 wrap-break-word whitespace-pre-wrap">
               {m.content}
             </p>
@@ -54,6 +72,9 @@ export default function MessageList({ messages, busy, thinking, onPick }) {
           <div key={m.id}>
             <p className="mb-1 text-sm font-bold text-brand">Trợ lý AI</p>
             <Markdown>{m.content}</Markdown>
+            {m.charts?.map((c, i) => (
+              <ChartView key={i} chart={c} />
+            ))}
             {m.images?.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {m.images.map((src) => (
